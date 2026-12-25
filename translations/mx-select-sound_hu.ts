@@ -10,7 +10,7 @@
         <location filename="mxselectsound.cpp" line="186"/>
         <location filename="mxselectsound.cpp" line="195"/>
         <source>MX Select Sound</source>
-        <translation>MX hangválasztó</translation>
+        <translation>MX Hangválasztó</translation>
     </message>
     <message>
         <location filename="mxselectsound.ui" line="28"/>

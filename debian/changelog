@@ -1,3 +1,18 @@
+mx-select-sound (26.12) mx; urgency=medium
+
+  * Keep custom ALSA settings when changing the default sound card.
+  * List PipeWire devices even when the desktop language is not English.
+  * Apply the selected PipeWire output even if another program changed
+    the default while MX Select Sound was open.
+  * Play the left and right channel tests on the displayed PipeWire output
+    even when ALSA uses a different sound card.
+  * Keep the Test button disabled until playback finishes, even if you
+    click Apply during the test.
+  * Explain that a graphical session is required when starting the program
+    without a display.
+
+ -- Adrian <adrian@mxlinux.org>  Thu, 24 Dec 2026 23:12:05 -0500
+
 mx-select-sound (26.08) mx; urgency=medium
 
   * Show an error message when the selected default sound card cannot be saved.
