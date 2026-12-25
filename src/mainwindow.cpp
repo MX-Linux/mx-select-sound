@@ -101,7 +101,6 @@ QStringList MainWindow::listCards()
         if (!proc.waitForFinished(5000) || proc.exitCode() != 0) {
             qDebug() << "Could not query PipeWire audio devices; falling back to ALSA";
             m_pipewire = false;
-            m_currentPipewireSink.clear();
             updateAudioSystemLabels();
         } else {
             const auto sinks = CardUtils::parsePipewireSinks(QString::fromUtf8(proc.readAllStandardOutput()));
@@ -153,7 +152,6 @@ QString MainWindow::getDefault()
                     ui->comboBox->setCurrentIndex(i);
                     const QString desc = ui->comboBox->itemText(i);
                     qDebug() << "Default audio device:" << desc;
-                    m_currentPipewireSink = defaultName;
                     ui->pushTest->setEnabled(true);
                     ui->labelCurrent->setText(desc);
                     return desc;
@@ -161,7 +159,6 @@ QString MainWindow::getDefault()
             }
         }
         qDebug() << "Default audio device: none";
-        m_currentPipewireSink.clear();
         ui->pushTest->setEnabled(false);
         ui->labelCurrent->setText(tr("none"));
         return tr("none");
@@ -200,8 +197,6 @@ void MainWindow::pushApply_clicked()
 {
     if (m_pipewire) {
         const QString name = ui->comboBox->currentData().toString();
-        if (name == m_currentPipewireSink)
-            return;
         QProcess proc;
         proc.start(QStringLiteral("pactl"), {QStringLiteral("set-default-sink"), name});
         const bool finished = proc.waitForFinished(2000);

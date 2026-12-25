@@ -58,6 +58,5 @@ private:
 
     Ui::MainWindow *ui;
     bool m_pipewire{false};
-    QString m_currentPipewireSink;
     QPointer<QProcess> m_testProc;
 };
