@@ -54,6 +54,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     m_pipewire = CardUtils::isPipewireRunning();
     updateAudioSystemLabels();
+    updateTestButton();
     adjustSize();
 }
 
@@ -142,6 +143,7 @@ QStringList MainWindow::listCards()
 // Get default card
 QString MainWindow::getDefault()
 {
+    m_defaultDevice.clear();
     if (m_pipewire) {
         QProcess proc;
         proc.start(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")});
@@ -152,14 +154,15 @@ QString MainWindow::getDefault()
                     ui->comboBox->setCurrentIndex(i);
                     const QString desc = ui->comboBox->itemText(i);
                     qDebug() << "Default audio device:" << desc;
-                    ui->pushTest->setEnabled(true);
+                    m_defaultDevice = defaultName;
+                    updateTestButton();
                     ui->labelCurrent->setText(desc);
                     return desc;
                 }
             }
         }
         qDebug() << "Default audio device: none";
-        ui->pushTest->setEnabled(false);
+        updateTestButton();
         ui->labelCurrent->setText(tr("none"));
         return tr("none");
     }
@@ -173,6 +176,7 @@ QString MainWindow::getDefault()
         for (int i = 0; i < ui->comboBox->count(); i++) {
             if (prev_card == ui->comboBox->itemText(i).section(QStringLiteral(":"), 0, 0)) {
                 default_card = prev_card;
+                m_defaultDevice = prev_card;
                 ui->comboBox->setCurrentIndex(i);
                 break;
             }
@@ -180,7 +184,7 @@ QString MainWindow::getDefault()
     }
 
     qDebug() << "Default sound card:" << default_card;
-    ui->pushTest->setDisabled(default_card == tr("none"));
+    updateTestButton();
     ui->labelCurrent->setText(default_card);
     return default_card;
 }
@@ -243,24 +247,38 @@ void MainWindow::pushHelp_clicked()
     displayDoc(QStringLiteral("mx-select-sound.html"), tr("%1 Help").arg(tr("MX Select Sound")), true);
 }
 
+void MainWindow::updateTestButton()
+{
+    ui->pushTest->setEnabled(!m_defaultDevice.isEmpty() && !m_testProc);
+}
+
+void MainWindow::finishTest()
+{
+    m_testProc->deleteLater();
+    m_testProc = nullptr;
+    updateTestButton();
+}
+
 // Test default sound card
 void MainWindow::pushTest_clicked()
 {
+    if (m_testProc || m_defaultDevice.isEmpty())
+        return;
+
     if (QStandardPaths::findExecutable(QStringLiteral("speaker-test")).isEmpty()) {
         QMessageBox::critical(this, tr("MX Select Sound"),
                               tr("speaker-test not found. Please install the alsa-utils package."));
         return;
     }
-    ui->pushTest->setEnabled(false);
     auto *proc = new QProcess(this);
     m_testProc = proc;
-    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
+    updateTestButton();
+    connect(proc, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart)
             return;
 
         QMessageBox::critical(this, tr("MX Select Sound"), tr("Could not play test sound."));
-        ui->pushTest->setEnabled(true);
-        proc->deleteLater();
+        finishTest();
     });
     connect(proc, &QProcess::finished, this, [this, proc](int exitCode) {
         if (exitCode != 0) {
@@ -269,8 +287,7 @@ void MainWindow::pushTest_clicked()
                                               : tr("Could not play test sound:\n%1").arg(err);
             QMessageBox::critical(this, tr("MX Select Sound"), msg);
         }
-        ui->pushTest->setEnabled(true);
-        proc->deleteLater();
+        finishTest();
     });
     proc->start(QStringLiteral("speaker-test"),
                 {QStringLiteral("-c"), QStringLiteral("2"),

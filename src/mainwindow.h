@@ -55,8 +55,11 @@ private slots:
 
 private:
     void updateAudioSystemLabels();
+    void updateTestButton();
+    void finishTest();
 
     Ui::MainWindow *ui;
     bool m_pipewire{false};
+    QString m_defaultDevice;
     QPointer<QProcess> m_testProc;
 };
