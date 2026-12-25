@@ -28,6 +28,7 @@
 #include <QDir>
 #include <QFile>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QStandardPaths>
 #include <QTextStream>
 
@@ -92,6 +93,10 @@ QStringList MainWindow::listCards()
 {
     if (m_pipewire) {
         QProcess proc;
+        // parsePipewireSinks expects the English field names from pactl.
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+        proc.setProcessEnvironment(env);
         proc.start(QStringLiteral("pactl"), {QStringLiteral("list"), QStringLiteral("sinks")});
         if (!proc.waitForFinished(5000) || proc.exitCode() != 0) {
             qDebug() << "Could not query PipeWire audio devices; falling back to ALSA";
