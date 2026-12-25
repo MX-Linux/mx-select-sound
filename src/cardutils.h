@@ -13,6 +13,7 @@ struct PipeWireSink {
 
 QStringList parseCards(const QString &procAsoundCards);
 QString parseDefaultCard(const QString &asoundrc);
+bool saveDefaultCard(const QString &path, const QString &card, QString &error);
 bool isPipewireRunning();
 QList<PipeWireSink> parsePipewireSinks(const QString &paListSinksOutput);
 

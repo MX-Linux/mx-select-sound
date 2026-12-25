@@ -1,4 +1,5 @@
 #include <QTest>
+#include <QTemporaryDir>
 #include "cardutils.h"
 
 class TestParsing : public QObject
@@ -10,9 +11,10 @@ private slots:
     void parseCards_single();
     void parseCards_multiple();
     void parseCards_skipsDescriptionLines();
+    void saveDefaultCard();
     void parseDefaultCard_found();
     void parseDefaultCard_notFound();
-    void parseDefaultCard_returnsFirst();
+    void parseDefaultCard_returnsLast();
     void parseDefaultCard_ignoresCtl();
     void parseDefaultCard_toleratesLeadingWhitespace();
     void parsePipewireSinks_empty();
@@ -72,12 +74,37 @@ void TestParsing::parseDefaultCard_notFound()
     QVERIFY(CardUtils::parseDefaultCard(QStringLiteral("# empty\n")).isEmpty());
 }
 
-void TestParsing::parseDefaultCard_returnsFirst()
+void TestParsing::parseDefaultCard_returnsLast()
 {
     const QString input = QStringLiteral(
         "defaults.pcm.!card PCH\n"
         "defaults.pcm.!card NVidia\n");
-    QCOMPARE(CardUtils::parseDefaultCard(input), QStringLiteral("PCH"));
+    QCOMPARE(CardUtils::parseDefaultCard(input), QStringLiteral("NVidia"));
+}
+
+void TestParsing::saveDefaultCard()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QFile file(dir.filePath(".asoundrc"));
+    QString error;
+    QVERIFY(CardUtils::saveDefaultCard(file.fileName(), "PCH", error));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), QByteArray("defaults.pcm.!card PCH\ndefaults.ctl.!card PCH\n"));
+    file.close();
+
+    const QByteArray custom("defaults.pcm.!card PCH # keep\r\npcm.custom { type null }\n# \xff");
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(custom), custom.size());
+    file.close();
+    for (const auto &card : {"PCH", "USB", "USB"})
+        QVERIFY(CardUtils::saveDefaultCard(file.fileName(), card, error));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto saved = file.readAll();
+    QCOMPARE(saved, custom + "\ndefaults.pcm.!card USB\ndefaults.ctl.!card USB\n");
+    QCOMPARE(CardUtils::parseDefaultCard(QString::fromLatin1(saved)), QStringLiteral("USB"));
+    QVERIFY(!CardUtils::saveDefaultCard(dir.path(), "PCH", error));
+    QVERIFY(!error.isEmpty());
 }
 
 void TestParsing::parseDefaultCard_ignoresCtl()

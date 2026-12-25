@@ -216,26 +216,14 @@ void MainWindow::pushApply_clicked()
         return;
     }
 
-    QString selected = ui->comboBox->currentText().section(QStringLiteral(":"), 0, 0);
-    if (selected == ui->labelCurrent->text()) {
-        QFile check(QDir::homePath() + QStringLiteral("/.asoundrc"));
-        if (check.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            const QString expected = QStringLiteral("defaults.pcm.!card %1\ndefaults.ctl.!card %1").arg(selected);
-            if (QTextStream(&check).readAll().trimmed() == expected)
-                return;
-        }
-    }
-    QFile asoundrc;
-
-    asoundrc.setFileName(QDir::homePath() + "/.asoundrc");
-    if (asoundrc.open(QFile::WriteOnly | QFile::Text)) {
-        asoundrc.write(QStringLiteral("defaults.pcm.!card %1\ndefaults.ctl.!card %1").arg(selected).toUtf8());
-        asoundrc.close();
-        getDefault();
-    } else {
+    const QString selected = ui->comboBox->currentText().section(QStringLiteral(":"), 0, 0);
+    QString error;
+    if (!CardUtils::saveDefaultCard(QDir::homePath() + QStringLiteral("/.asoundrc"), selected, error)) {
         QMessageBox::critical(this, tr("MX Select Sound"),
-                              tr("Could not set default sound card:\n%1").arg(asoundrc.errorString()));
+                              tr("Could not set default sound card:\n%1").arg(error));
+        return;
     }
+    getDefault();
 }
 
 void MainWindow::pushAbout_clicked()
