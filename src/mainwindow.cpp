@@ -31,6 +31,7 @@
 #include <QProcessEnvironment>
 #include <QStandardPaths>
 #include <QTextStream>
+#include <QTimer>
 
 #include "about.h"
 #include "cardutils.h"
@@ -259,13 +260,33 @@ void MainWindow::finishTest()
     updateTestButton();
 }
 
+namespace
+{
+void playChannel(QProcess *proc, const QString &sink, int channel)
+{
+    const bool left = channel % 2 == 0;
+    proc->start(QStringLiteral("paplay"),
+                {QStringLiteral("--device=") + sink,
+                 left ? QStringLiteral("--channel-map=front-left") : QStringLiteral("--channel-map=front-right"),
+                 left ? QStringLiteral("/usr/share/sounds/alsa/Front_Left.wav")
+                      : QStringLiteral("/usr/share/sounds/alsa/Front_Right.wav")});
+}
+} // namespace
+
 // Test default sound card
 void MainWindow::pushTest_clicked()
 {
     if (m_testProc || m_defaultDevice.isEmpty())
         return;
 
-    if (QStandardPaths::findExecutable(QStringLiteral("speaker-test")).isEmpty()) {
+    // Keep the entire test on the displayed device even if Apply changes it mid-test.
+    const QString sink = m_pipewire ? m_defaultDevice : QString();
+    if (m_pipewire && QStandardPaths::findExecutable(QStringLiteral("paplay")).isEmpty()) {
+        QMessageBox::critical(this, tr("MX Select Sound"),
+                              tr("paplay not found. Please install the pulseaudio-utils package."));
+        return;
+    }
+    if (!m_pipewire && QStandardPaths::findExecutable(QStringLiteral("speaker-test")).isEmpty()) {
         QMessageBox::critical(this, tr("MX Select Sound"),
                               tr("speaker-test not found. Please install the alsa-utils package."));
         return;
@@ -280,15 +301,24 @@ void MainWindow::pushTest_clicked()
         QMessageBox::critical(this, tr("MX Select Sound"), tr("Could not play test sound."));
         finishTest();
     });
-    connect(proc, &QProcess::finished, this, [this, proc](int exitCode) {
-        if (exitCode != 0) {
+    connect(proc, &QProcess::finished, this,
+            [this, proc, sink, channel = 0](int exitCode, QProcess::ExitStatus status) mutable {
+        if (status != QProcess::NormalExit || exitCode != 0) {
             const QString err = proc->readAllStandardError().trimmed();
             const QString msg = err.isEmpty() ? tr("Could not play test sound.")
                                               : tr("Could not play test sound:\n%1").arg(err);
             QMessageBox::critical(this, tr("MX Select Sound"), msg);
+        } else if (!sink.isEmpty() && ++channel < 8) {
+            // Four left/right passes, matching speaker-test -l 4.
+            QTimer::singleShot(0, proc, [proc, sink, channel] { playChannel(proc, sink, channel); });
+            return;
         }
         finishTest();
     });
+    if (!sink.isEmpty()) {
+        playChannel(proc, sink, 0);
+        return;
+    }
     proc->start(QStringLiteral("speaker-test"),
                 {QStringLiteral("-c"), QStringLiteral("2"),
                  QStringLiteral("-t"), QStringLiteral("wav"),
