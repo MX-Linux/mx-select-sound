@@ -12,6 +12,7 @@ private slots:
     void parseCards_multiple();
     void parseCards_skipsDescriptionLines();
     void saveDefaultCard();
+    void saveDefaultCard_preservesCustomPairs();
     void parseDefaultCard_found();
     void parseDefaultCard_notFound();
     void parseDefaultCard_returnsLast();
@@ -21,6 +22,7 @@ private slots:
     void parsePipewireSinks_single();
     void parsePipewireSinks_multiple();
     void parsePipewireSinks_missingDescription();
+    void parsePipewireSinks_skipsNamelessBlocks();
 };
 
 void TestParsing::parseCards_empty()
@@ -107,6 +109,27 @@ void TestParsing::saveDefaultCard()
     QVERIFY(!error.isEmpty());
 }
 
+void TestParsing::saveDefaultCard_preservesCustomPairs()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QFile file(dir.filePath(".asoundrc"));
+    // A matched pair followed by an include and a trailing split configuration
+    // are both user settings. Only our own trailing pair may be replaced.
+    const QByteArray original("defaults.pcm.!card HDMI\ndefaults.ctl.!card HDMI\n"
+                              "<custom.conf>\n"
+                              "defaults.pcm.!card Headset\ndefaults.ctl.!card PCH\n");
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(original), original.size());
+    file.close();
+
+    QString error;
+    QVERIFY2(CardUtils::saveDefaultCard(file.fileName(), "USB_1", error), qPrintable(error));
+    QVERIFY2(CardUtils::saveDefaultCard(file.fileName(), "HDMI", error), qPrintable(error));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), original + "defaults.pcm.!card HDMI\ndefaults.ctl.!card HDMI\n");
+}
+
 void TestParsing::parseDefaultCard_ignoresCtl()
 {
     QVERIFY(CardUtils::parseDefaultCard(QStringLiteral("defaults.ctl.!card PCH\n")).isEmpty());
@@ -166,6 +189,21 @@ void TestParsing::parsePipewireSinks_missingDescription()
     QCOMPARE(result.size(), 1);
     QCOMPARE(result.at(0).name, QStringLiteral("alsa_output.pci-0000_00_1f.3.analog-stereo"));
     QVERIFY(result.at(0).description.isEmpty());
+}
+
+void TestParsing::parsePipewireSinks_skipsNamelessBlocks()
+{
+    const auto sinks = CardUtils::parsePipewireSinks(QStringLiteral(
+        "Name: preamble\n"
+        "Sink #2\n  Name: speakers\n  Description: Speakers\n"
+        "Sink #3\n  Description: Unavailable\n"
+        "Sink #4\n  Name: headphones\n"
+        "Sink #5\n  Name:   \n"));
+    QCOMPARE(sinks.size(), 2);
+    QCOMPARE(sinks.at(0).name, QStringLiteral("speakers"));
+    QCOMPARE(sinks.at(0).description, QStringLiteral("Speakers"));
+    QCOMPARE(sinks.at(1).name, QStringLiteral("headphones"));
+    QVERIFY(sinks.at(1).description.isEmpty());
 }
 
 QTEST_MAIN(TestParsing)
