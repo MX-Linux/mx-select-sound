@@ -6,12 +6,18 @@
 namespace CardUtils
 {
 
+struct AlsaCard {
+    QString number;
+    QString id;
+    QString description;
+};
+
 struct PipeWireSink {
     QString name;        // internal pactl name (used for set-default-sink)
     QString description; // human-readable label
 };
 
-QStringList parseCards(const QString &procAsoundCards);
+QList<AlsaCard> parseCards(const QString &procAsoundCards);
 QString parseDefaultCard(const QString &asoundrc);
 bool saveDefaultCard(const QString &path, const QString &card, QString &error);
 bool isPipewireRunning();

@@ -9,15 +9,15 @@
 namespace CardUtils
 {
 
-QStringList parseCards(const QString &procAsoundCards)
+QList<AlsaCard> parseCards(const QString &procAsoundCards)
 {
-    QStringList result;
-    static const QRegularExpression re(QStringLiteral(R"(^\s*\d+\s+\[(\S+)\s*\]:\s*(.+)$)"),
+    QList<AlsaCard> result;
+    static const QRegularExpression re(QStringLiteral(R"(^\s*(\d+)\s+\[(\S+)\s*\]:\s*(.+)$)"),
                                        QRegularExpression::MultilineOption);
     QRegularExpressionMatchIterator it = re.globalMatch(procAsoundCards);
     while (it.hasNext()) {
         const QRegularExpressionMatch match = it.next();
-        result << match.captured(1) + QStringLiteral(": ") + match.captured(2).trimmed();
+        result.append(AlsaCard {match.captured(1), match.captured(2), match.captured(3).trimmed()});
     }
     return result;
 }

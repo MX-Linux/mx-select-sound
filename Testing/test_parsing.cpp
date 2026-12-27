@@ -36,9 +36,11 @@ void TestParsing::parseCards_single()
     const QString input = QStringLiteral(
         " 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n"
         "                      HDA Intel PCH at 0xf7220000 irq 44\n");
-    const QStringList result = CardUtils::parseCards(input);
+    const auto result = CardUtils::parseCards(input);
     QCOMPARE(result.size(), 1);
-    QCOMPARE(result.at(0), QStringLiteral("PCH: HDA-Intel - HDA Intel PCH"));
+    QCOMPARE(result.at(0).number, QStringLiteral("0"));
+    QCOMPARE(result.at(0).id, QStringLiteral("PCH"));
+    QCOMPARE(result.at(0).description, QStringLiteral("HDA-Intel - HDA Intel PCH"));
 }
 
 void TestParsing::parseCards_multiple()
@@ -46,12 +48,16 @@ void TestParsing::parseCards_multiple()
     const QString input = QStringLiteral(
         " 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n"
         "                      HDA Intel PCH at 0xf7220000 irq 44\n"
-        " 1 [NVidia         ]: HDA-Intel - HDA NVidia\n"
+        " 2 [NVidia         ]: HDA-Intel - HDA NVidia\n"
         "                      HDA NVidia at 0xf7080000 irq 17\n");
-    const QStringList result = CardUtils::parseCards(input);
+    const auto result = CardUtils::parseCards(input);
     QCOMPARE(result.size(), 2);
-    QCOMPARE(result.at(0), QStringLiteral("PCH: HDA-Intel - HDA Intel PCH"));
-    QCOMPARE(result.at(1), QStringLiteral("NVidia: HDA-Intel - HDA NVidia"));
+    QCOMPARE(result.at(0).number, QStringLiteral("0"));
+    QCOMPARE(result.at(0).id, QStringLiteral("PCH"));
+    QCOMPARE(result.at(0).description, QStringLiteral("HDA-Intel - HDA Intel PCH"));
+    QCOMPARE(result.at(1).number, QStringLiteral("2"));
+    QCOMPARE(result.at(1).id, QStringLiteral("NVidia"));
+    QCOMPARE(result.at(1).description, QStringLiteral("HDA-Intel - HDA NVidia"));
 }
 
 void TestParsing::parseCards_skipsDescriptionLines()

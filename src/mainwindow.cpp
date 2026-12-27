@@ -40,6 +40,11 @@
     #define VERSION "?.?.?.?"
 #endif
 
+namespace
+{
+constexpr int CardNumberRole = Qt::UserRole + 1;
+}
+
 MainWindow::MainWindow(QWidget *parent)
     : QDialog(parent),
       ui(new Ui::MainWindow)
@@ -131,12 +136,16 @@ QStringList MainWindow::listCards()
     QFile file(QStringLiteral("/proc/asound/cards"));
     if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QTextStream stream(&file);
-        card_list = CardUtils::parseCards(stream.readAll());
+        const auto cards = CardUtils::parseCards(stream.readAll());
+        for (const auto &card : cards) {
+            const QString label = card.id + QStringLiteral(": ") + card.description;
+            card_list << label;
+            ui->comboBox->addItem(label, card.id);
+            ui->comboBox->setItemData(ui->comboBox->count() - 1, card.number, CardNumberRole);
+        }
     }
     if (card_list.isEmpty()) {
         QMessageBox::critical(this, tr("MX Select Sound"), tr("No sound cards/devices were found."));
-    } else {
-        ui->comboBox->addItems(card_list);
     }
     return card_list;
 }
@@ -174,13 +183,14 @@ QString MainWindow::getDefault()
     if (asoundrc.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QTextStream stream(&asoundrc);
         const QString prev_card = CardUtils::parseDefaultCard(stream.readAll());
-        for (int i = 0; i < ui->comboBox->count(); i++) {
-            if (prev_card == ui->comboBox->itemText(i).section(QStringLiteral(":"), 0, 0)) {
-                default_card = prev_card;
-                m_defaultDevice = prev_card;
-                ui->comboBox->setCurrentIndex(i);
-                break;
-            }
+        int index = ui->comboBox->findData(prev_card, CardNumberRole);
+        if (index < 0) {
+            index = ui->comboBox->findData(prev_card);
+        }
+        if (index >= 0) {
+            ui->comboBox->setCurrentIndex(index);
+            default_card = ui->comboBox->currentData().toString();
+            m_defaultDevice = default_card;
         }
     }
 
@@ -221,7 +231,7 @@ void MainWindow::pushApply_clicked()
         return;
     }
 
-    const QString selected = ui->comboBox->currentText().section(QStringLiteral(":"), 0, 0);
+    const QString selected = ui->comboBox->currentData().toString();
     QString error;
     if (!CardUtils::saveDefaultCard(QDir::homePath() + QStringLiteral("/.asoundrc"), selected, error)) {
         QMessageBox::critical(this, tr("MX Select Sound"),
